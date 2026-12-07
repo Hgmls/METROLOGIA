@@ -1,0 +1,1819 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistema de Base de Datos - Programa de Aseguramiento Metrológico Biomédico</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Google Fonts: Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            clinical: {
+              50: '#f0f7ff',
+              100: '#e0effe',
+              200: '#bae0fd',
+              500: '#0284c7',
+              600: '#0369a1',
+              700: '#0f4c81',
+              800: '#0c3b66',
+              900: '#082947',
+            },
+            tealmed: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .sidebar-link.active {
+      background-color: rgba(255, 255, 255, 0.14);
+      border-left: 4px solid #2dd4bf;
+      color: #ffffff;
+    }
+    .sidebar-link { border-left: 4px solid transparent; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    @media print {
+      body * { visibility: hidden; }
+      #printable-document, #printable-document * { visibility: visible; }
+      #printable-document {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        margin: 0 !important;
+        padding: 16px !important;
+        box-shadow: none !important;
+        border: none !important;
+        background: #ffffff !important;
+      }
+      .no-print { display: none !important; }
+      @page { size: letter; margin: 12mm; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Input oculto para importar respaldo JSON -->
+  <input type="file" id="import-json-input" accept=".json,application/json" class="hidden" onchange="handleImportJSON(event)" />
+
+  <!-- ==================== PANTALLA DE INICIO DE SESIÓN (LOGIN) ==================== -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-clinical-900 via-clinical-800 to-tealmed-700 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-white/20">
+      <div class="bg-clinical-700 px-8 py-6 text-center text-white">
+        <div class="w-16 h-16 bg-white/15 rounded-2xl flex items-center justify-center mx-auto mb-3 backdrop-blur-sm border border-white/20">
+          <i class="fa-solid fa-heart-pulse text-3xl text-teal-300"></i>
+        </div>
+        <h1 class="text-xl font-bold tracking-tight">Aseguramiento Metrológico</h1>
+        <p class="text-xs text-clinical-100 mt-1">Sistema de Base de Datos · Hospital de Segundo Nivel</p>
+      </div>
+
+      <div class="flex border-b border-slate-200 bg-slate-50">
+        <button id="tab-login" onclick="switchAuthTab('login')" class="flex-1 py-3 text-sm font-semibold text-clinical-700 border-b-2 border-clinical-700 bg-white transition">
+          Iniciar Sesión
+        </button>
+        <button id="tab-register" onclick="switchAuthTab('register')" class="flex-1 py-3 text-sm font-medium text-slate-500 hover:text-slate-700 transition">
+          Registrar Personal
+        </button>
+      </div>
+
+      <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="p-6 space-y-4">
+        <div id="register-fields" class="hidden space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Nombre Completo</label>
+            <div class="relative">
+              <i class="fa-solid fa-user absolute left-3 top-3 text-slate-400 text-sm"></i>
+              <input type="text" id="auth-name" placeholder="Ing. María López Hernández" class="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-clinical-500 outline-none" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Cargo / Rol</label>
+            <div class="relative">
+              <i class="fa-solid fa-id-badge absolute left-3 top-3 text-slate-400 text-sm"></i>
+              <select id="auth-role" class="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-clinical-500 outline-none bg-white">
+                <option value="Ingeniero Biomédico">Ingeniero Biomédico</option>
+                <option value="Jefe de Ingeniería Clínica">Jefe de Ingeniería Clínica</option>
+                <option value="Técnico Metrólogo">Técnico Metrólogo</option>
+                <option value="Estudiante / Investigador">Estudiante / Investigador</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Correo Institucional</label>
+          <div class="relative">
+            <i class="fa-solid fa-envelope absolute left-3 top-3 text-slate-400 text-sm"></i>
+            <input type="email" id="auth-email" required placeholder="admin@hospital.gob.mx" value="admin@hospital.gob.mx" class="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-clinical-500 outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Contraseña</label>
+          <div class="relative">
+            <i class="fa-solid fa-lock absolute left-3 top-3 text-slate-400 text-sm"></i>
+            <input type="password" id="auth-password" required placeholder="••••••••" value="metro2026" class="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-clinical-500 outline-none" />
+          </div>
+        </div>
+
+        <button type="submit" id="auth-submit-btn" class="w-full bg-clinical-700 hover:bg-clinical-800 text-white font-semibold py-2.5 rounded-xl shadow-md transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-right-to-bracket"></i>
+          <span id="auth-submit-text">Ingresar al Sistema</span>
+        </button>
+
+        <div class="pt-2 border-t border-slate-100 text-center">
+          <p class="text-xs text-slate-500">Credenciales demo precargadas: <span class="font-mono font-semibold text-clinical-700">admin@hospital.gob.mx</span> / <span class="font-mono font-semibold text-clinical-700">metro2026</span></p>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== APLICACIÓN PRINCIPAL ==================== -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col lg:flex-row">
+
+    <div id="sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-900/50 z-30 hidden lg:hidden"></div>
+
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 bg-clinical-800 text-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out shrink-0">
+      <div class="h-16 flex items-center gap-3 px-5 bg-clinical-900 border-b border-white/10">
+        <div class="w-9 h-9 rounded-lg bg-tealmed-500/20 border border-tealmed-500/40 flex items-center justify-center text-teal-300 shrink-0">
+          <i class="fa-solid fa-heart-pulse text-lg"></i>
+        </div>
+        <div class="overflow-hidden">
+          <h2 class="text-sm font-bold text-white truncate">MetroBio H2N</h2>
+          <p class="text-[11px] text-clinical-200 truncate">Ingeniería Clínica</p>
+        </div>
+      </div>
+
+      <nav class="flex-1 py-4 space-y-1 overflow-y-auto">
+        <p class="px-5 text-[10px] font-bold uppercase tracking-wider text-clinical-200/70 mb-2">Módulos del Programa</p>
+        <button onclick="navigate('dashboard')" id="nav-dashboard" class="sidebar-link active w-full flex items-center gap-3 px-5 py-3 text-sm font-medium hover:bg-white/10 transition text-left">
+          <i class="fa-solid fa-chart-pie w-5 text-center text-teal-300"></i>
+          <span>Panel Principal</span>
+        </button>
+        <button onclick="navigate('inventario')" id="nav-inventario" class="sidebar-link w-full flex items-center gap-3 px-5 py-3 text-sm font-medium hover:bg-white/10 transition text-left">
+          <i class="fa-solid fa-laptop-medical w-5 text-center text-teal-300"></i>
+          <span>Inventario Equipos</span>
+        </button>
+        <button onclick="navigate('riesgos')" id="nav-riesgos" class="sidebar-link w-full flex items-center gap-3 px-5 py-3 text-sm font-medium hover:bg-white/10 transition text-left">
+          <i class="fa-solid fa-shield-halved w-5 text-center text-teal-300"></i>
+          <span>Matriz de Riesgos (F1)</span>
+        </button>
+        <button onclick="navigate('calibraciones')" id="nav-calibraciones" class="sidebar-link w-full flex items-center gap-3 px-5 py-3 text-sm font-medium hover:bg-white/10 transition text-left">
+          <i class="fa-solid fa-sliders w-5 text-center text-teal-300"></i>
+          <span>Calibraciones (F2-F3)</span>
+        </button>
+        <button onclick="navigate('documentos')" id="nav-documentos" class="sidebar-link w-full flex items-center gap-3 px-5 py-3 text-sm font-medium hover:bg-white/10 transition text-left">
+          <i class="fa-solid fa-file-contract w-5 text-center text-teal-300"></i>
+          <span>Certificados y Docs (F4)</span>
+        </button>
+
+        <div class="pt-4 mt-4 border-t border-white/10 px-4 space-y-2">
+          <p class="px-1 text-[10px] font-bold uppercase tracking-wider text-clinical-200/70">Respaldo de Datos</p>
+          <button onclick="exportBackupJSON()" class="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium bg-white/10 hover:bg-white/15 rounded-xl transition text-left">
+            <i class="fa-solid fa-download text-teal-300"></i> Exportar respaldo (.json)
+          </button>
+          <button onclick="document.getElementById('import-json-input').click()" class="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium bg-white/10 hover:bg-white/15 rounded-xl transition text-left">
+            <i class="fa-solid fa-upload text-sky-300"></i> Importar respaldo (.json)
+          </button>
+          <button onclick="confirmRestoreSampleData()" class="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-300 hover:bg-white/10 rounded-xl transition text-left">
+            <i class="fa-solid fa-rotate-left text-amber-300"></i> Restaurar datos de ejemplo
+          </button>
+        </div>
+      </nav>
+
+      <!-- Estado de persistencia -->
+      <div class="p-4 border-t border-white/10 bg-clinical-900/70 space-y-1">
+        <div class="flex items-center gap-2 text-xs text-emerald-300 font-semibold">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="save-status-label">Guardado automáticamente</span>
+        </div>
+        <p id="save-status-meta" class="text-[11px] text-slate-300">0 equipos · --:--:--</p>
+        <p id="storage-mode-badge" class="text-[10px] text-clinical-200/80">Modo: Almacenamiento local</p>
+      </div>
+    </aside>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="h-16 bg-white border-b border-slate-200 px-4 lg:px-6 flex items-center justify-between sticky top-0 z-20">
+        <div class="flex items-center gap-3">
+          <button onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100">
+            <i class="fa-solid fa-bars text-lg"></i>
+          </button>
+          <div>
+            <h1 id="page-title" class="text-base lg:text-lg font-bold text-clinical-800">Panel Principal</h1>
+            <p id="page-subtitle" class="text-xs text-slate-500 hidden sm:block">Indicadores de confiabilidad metrológica en tiempo real</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <button onclick="openEquipoModal()" class="px-3.5 py-2 text-xs font-semibold bg-clinical-700 hover:bg-clinical-800 text-white rounded-xl shadow-sm transition flex items-center gap-1.5">
+            <i class="fa-solid fa-plus"></i>
+            <span class="hidden sm:inline">Nuevo Equipo</span>
+          </button>
+
+          <div class="hidden md:flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
+            <div class="w-7 h-7 rounded-full bg-clinical-700 text-white flex items-center justify-center text-xs font-bold" id="user-avatar">IB</div>
+            <div class="text-left leading-tight">
+              <p id="user-display-name" class="text-xs font-semibold text-slate-800">Admin</p>
+              <p id="user-display-role" class="text-[11px] text-slate-500">Ingeniería Clínica</p>
+            </div>
+          </div>
+
+          <button onclick="handleLogout()" title="Cerrar Sesión" class="px-3 py-2 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl transition flex items-center gap-1.5">
+            <i class="fa-solid fa-right-from-bracket"></i>
+            <span class="hidden md:inline">Salir</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="flex-1 p-4 lg:p-6 overflow-y-auto space-y-6">
+
+        <!-- ==================== VISTA 1: DASHBOARD ==================== -->
+        <section id="view-dashboard" class="space-y-6">
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
+              <div>
+                <p class="text-xs font-semibold text-slate-500 uppercase">Total de Equipos</p>
+                <p id="kpi-total" class="text-3xl font-extrabold text-clinical-800 mt-1">0</p>
+                <p class="text-xs text-slate-400 mt-1">Registrados en BD</p>
+              </div>
+              <div class="w-12 h-12 rounded-xl bg-clinical-50 text-clinical-700 flex items-center justify-center text-xl">
+                <i class="fa-solid fa-hospital-user"></i>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
+              <div>
+                <p class="text-xs font-semibold text-slate-500 uppercase">Equipos Conformes</p>
+                <div class="flex items-baseline gap-2 mt-1">
+                  <p id="kpi-conformes-pct" class="text-3xl font-extrabold text-emerald-600">0%</p>
+                  <span id="kpi-conformes-count" class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">0 eq.</span>
+                </div>
+                <p class="text-xs text-slate-400 mt-1">Dentro de tolerancia</p>
+              </div>
+              <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
+                <i class="fa-solid fa-circle-check"></i>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
+              <div>
+                <p class="text-xs font-semibold text-slate-500 uppercase">No Conformes</p>
+                <p id="kpi-noconformes" class="text-3xl font-extrabold text-rose-600 mt-1">0</p>
+                <p class="text-xs text-slate-400 mt-1">Requieren ajuste / retiro</p>
+              </div>
+              <div class="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-xl">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
+              <div>
+                <p class="text-xs font-semibold text-slate-500 uppercase">Equipos Críticos</p>
+                <p id="kpi-criticos" class="text-3xl font-extrabold text-amber-600 mt-1">0</p>
+                <p class="text-xs text-slate-400 mt-1">Prioridad alta (ISO 14971)</p>
+              </div>
+              <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl">
+                <i class="fa-solid fa-shield-virus"></i>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <h3 class="text-sm font-bold text-clinical-800 mb-4 flex items-center gap-2">
+                <i class="fa-solid fa-chart-pie text-tealmed-600"></i> Estado de Conformidad
+              </h3>
+              <div class="h-64 flex items-center justify-center">
+                <canvas id="chart-conformidad"></canvas>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <h3 class="text-sm font-bold text-clinical-800 mb-4 flex items-center gap-2">
+                <i class="fa-solid fa-chart-column text-clinical-600"></i> Distribución por Nivel de Criticidad
+              </h3>
+              <div class="h-64 flex items-center justify-center">
+                <canvas id="chart-criticidad"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <h3 class="text-sm font-bold text-clinical-800 flex items-center gap-2">
+                <i class="fa-solid fa-bell text-amber-500"></i> Alertas Rápidas de Gestión Metrológica
+              </h3>
+              <button onclick="openEquipoModal()" class="text-xs font-semibold text-clinical-600 hover:underline">
+                + Agregar Nuevo Equipo
+              </button>
+            </div>
+            <div id="dashboard-alerts" class="space-y-2.5"></div>
+          </div>
+        </section>
+
+        <!-- ==================== VISTA 2: INVENTARIO (CRUD) ==================== -->
+        <section id="view-inventario" class="hidden space-y-5">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col xl:flex-row gap-3 items-stretch xl:items-center justify-between">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 flex-1">
+              <div class="relative">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400 text-sm"></i>
+                <input type="text" id="search-equipos" oninput="renderEquiposTable()" placeholder="Buscar código, equipo, serie..." class="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-clinical-500 outline-none" />
+              </div>
+              <select id="filter-area" onchange="renderEquiposTable()" class="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none">
+                <option value="">Todas las áreas</option>
+                <option value="UCI">UCI</option>
+                <option value="Urgencias">Urgencias</option>
+                <option value="Quirófano">Quirófano</option>
+                <option value="Hospitalización">Hospitalización</option>
+                <option value="UCIN">UCIN</option>
+                <option value="Consulta Externa">Consulta Externa</option>
+                <option value="Tococirugía">Tococirugía</option>
+              </select>
+              <select id="filter-criticidad" onchange="renderEquiposTable()" class="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none">
+                <option value="">Toda criticidad</option>
+                <option value="Crítico">Crítico</option>
+                <option value="Alto">Alto</option>
+                <option value="Medio-Alto">Medio-Alto</option>
+                <option value="Medio">Medio</option>
+              </select>
+              <select id="filter-estado" onchange="renderEquiposTable()" class="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none">
+                <option value="">Todos los dictámenes</option>
+                <option value="Conforme">Conforme</option>
+                <option value="Conforme con restricciones">Conforme con restricciones</option>
+                <option value="No conforme">No conforme</option>
+                <option value="Pendiente">Pendiente</option>
+              </select>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="exportEquiposCSV()" class="px-3.5 py-2 text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition flex items-center gap-1.5">
+                <i class="fa-solid fa-file-csv"></i> Exportar CSV
+              </button>
+              <button onclick="openEquipoModal()" class="px-4 py-2 text-xs font-semibold bg-clinical-700 hover:bg-clinical-800 text-white rounded-xl shadow-sm transition flex items-center gap-1.5">
+                <i class="fa-solid fa-plus"></i> Agregar Nuevo Equipo
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-clinical-800 text-white text-xs uppercase tracking-wider">
+                    <th class="py-3 px-4">Código</th>
+                    <th class="py-3 px-4">Equipo Biomédico</th>
+                    <th class="py-3 px-4">Marca / Modelo / Serie</th>
+                    <th class="py-3 px-4">Área</th>
+                    <th class="py-3 px-4">Criticidad</th>
+                    <th class="py-3 px-4">Próx. Cal.</th>
+                    <th class="py-3 px-4">Dictamen</th>
+                    <th class="py-3 px-4 text-center">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="equipos-tbody" class="divide-y divide-slate-200 text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VISTA 3: MATRIZ DE RIESGOS (FASE 1) ==================== -->
+        <section id="view-riesgos" class="hidden space-y-5">
+          <div class="bg-clinical-50 border border-clinical-200 rounded-2xl p-4 flex items-start gap-3">
+            <i class="fa-solid fa-circle-info text-clinical-700 text-lg mt-0.5"></i>
+            <div class="text-xs text-clinical-900 leading-relaxed">
+              <strong>Fase 1 · Evaluación de Riesgos (ISO 14971):</strong> Cambie el nivel de riesgo (Alto, Medio, Bajo) para cualquier equipo. El sistema recalcula automáticamente la <strong>Criticidad</strong> y la <strong>Periodicidad Recomendada</strong>, guardando el cambio al instante.
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-clinical-800 text-white text-xs uppercase tracking-wider">
+                    <th class="py-3 px-4">Equipo Biomédico</th>
+                    <th class="py-3 px-3 text-center">Riesgo Eléctrico</th>
+                    <th class="py-3 px-3 text-center">Riesgo Biológico</th>
+                    <th class="py-3 px-3 text-center">Riesgo Mecánico</th>
+                    <th class="py-3 px-3 text-center">Riesgo Funcional</th>
+                    <th class="py-3 px-4 text-center">Nivel de Criticidad</th>
+                    <th class="py-3 px-4">Periodicidad Recomendada</th>
+                  </tr>
+                </thead>
+                <tbody id="riesgos-tbody" class="divide-y divide-slate-200 text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VISTA 4: CALIBRACIONES (FASES 2 Y 3) ==================== -->
+        <section id="view-calibraciones" class="hidden space-y-6">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 lg:p-6">
+            <h3 class="text-base font-bold text-clinical-800 mb-4 flex items-center gap-2">
+              <i class="fa-solid fa-calculator text-tealmed-600"></i> Registro de Control de Calidad y Calculadora Metrológica
+            </h3>
+
+            <form id="calibracion-form" onsubmit="handleSaveCalibracion(event)" class="space-y-5">
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Equipo Biomédico *</label>
+                  <select id="cal-equipo-id" required onchange="onSelectCalEquipo()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none focus:ring-2 focus:ring-clinical-500"></select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Fecha de Calibración *</label>
+                  <input type="date" id="cal-fecha" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-clinical-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Seguridad Eléctrica (IEC 62353)</label>
+                  <select id="cal-seguridad" onchange="recalcMetrologia()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none focus:ring-2 focus:ring-clinical-500">
+                    <option value="Pasa">Pasa (Dentro de límites)</option>
+                    <option value="Falla">Falla (Corriente de fuga / tierra)</option>
+                    <option value="N/A">N/A (Equipo no conectado a red)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="md:col-span-2">
+                  <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Patrón / Analizador Utilizado *</label>
+                  <input type="text" id="cal-patron" required placeholder="Ej. Simulador de ECG Fluke ProSim 8" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-clinical-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">No. Certificado Patrón *</label>
+                  <input type="text" id="cal-cert-patron" required value="CENAM-LAB-2026-412" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-clinical-500" />
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Temp (°C)</label>
+                    <input type="number" step="0.1" id="cal-temp" value="22.0" required class="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">HR (%)</label>
+                    <input type="number" step="0.1" id="cal-humedad" value="45.0" required class="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl outline-none" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-4">
+                <p class="text-xs font-bold uppercase tracking-wider text-clinical-700">Mediciones y Cálculo Metrológico Automático</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                  <div class="lg:col-span-2">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Parámetro Evaluado *</label>
+                    <input type="text" id="cal-parametro" required placeholder="Ej. Frecuencia cardiaca" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Unidad *</label>
+                    <input type="text" id="cal-unidad" required placeholder="lpm, J, mmHg..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Valor Patrón (Vp) *</label>
+                    <input type="number" step="any" id="cal-vp" required oninput="recalcMetrologia()" placeholder="100" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Tolerancia (±) *</label>
+                    <input type="number" step="any" id="cal-tol-val" required oninput="recalcMetrologia()" placeholder="5" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo Tolerancia</label>
+                    <select id="cal-tol-tipo" onchange="recalcMetrologia()" class="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none">
+                      <option value="abs">± Valor Abs.</option>
+                      <option value="pct">± Porcentaje (%)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Lectura 1 (L1) *</label>
+                    <input type="number" step="any" id="cal-l1" required oninput="recalcMetrologia()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Lectura 2 (L2) *</label>
+                    <input type="number" step="any" id="cal-l2" required oninput="recalcMetrologia()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Lectura 3 (L3) *</label>
+                    <input type="number" step="any" id="cal-l3" required oninput="recalcMetrologia()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none" />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2">
+                  <div class="bg-white p-3 rounded-xl border border-slate-200 text-center">
+                    <p class="text-[11px] text-slate-500 font-semibold">Promedio (Vm)</p>
+                    <p id="res-vm" class="text-base font-bold text-clinical-800 mt-0.5">--</p>
+                  </div>
+                  <div class="bg-white p-3 rounded-xl border border-slate-200 text-center">
+                    <p class="text-[11px] text-slate-500 font-semibold">Desv. Estándar (s)</p>
+                    <p id="res-sd" class="text-base font-bold text-slate-700 mt-0.5">--</p>
+                  </div>
+                  <div class="bg-white p-3 rounded-xl border border-slate-200 text-center">
+                    <p class="text-[11px] text-slate-500 font-semibold">Error Abs. (Ea)</p>
+                    <p id="res-ea" class="text-base font-bold text-clinical-700 mt-0.5">--</p>
+                  </div>
+                  <div class="bg-white p-3 rounded-xl border border-slate-200 text-center">
+                    <p class="text-[11px] text-slate-500 font-semibold">Error Rel. (Er%)</p>
+                    <p id="res-er" class="text-base font-bold text-tealmed-700 mt-0.5">--</p>
+                  </div>
+                  <div class="bg-white p-3 rounded-xl border border-slate-200 text-center col-span-2 sm:col-span-1">
+                    <p class="text-[11px] text-slate-500 font-semibold">Dictamen Auto.</p>
+                    <p id="res-dictamen" class="text-sm font-extrabold mt-0.5 text-slate-400">Pendiente</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
+                <div class="flex-1">
+                  <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Observaciones / Hallazgos Técnicos</label>
+                  <input type="text" id="cal-obs" placeholder="Inspección física satisfactoria, sensores limpios y alarmas verificadas..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-clinical-500" />
+                </div>
+                <button type="submit" class="px-6 py-2.5 bg-clinical-700 hover:bg-clinical-800 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center justify-center gap-2 shrink-0">
+                  <i class="fa-solid fa-floppy-disk"></i> Guardar Registro de Calibración
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-clinical-800 flex items-center gap-2">
+                <i class="fa-solid fa-clock-rotate-left text-clinical-600"></i> Historial de Calibraciones Registradas
+              </h3>
+              <button onclick="exportCalibracionesCSV()" class="px-3.5 py-1.5 text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition flex items-center gap-1.5">
+                <i class="fa-solid fa-file-csv"></i> Exportar Calibraciones CSV
+              </button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-clinical-800 text-white text-xs uppercase tracking-wider">
+                    <th class="py-3 px-4">Folio / Fecha</th>
+                    <th class="py-3 px-4">Equipo</th>
+                    <th class="py-3 px-4">Parámetro</th>
+                    <th class="py-3 px-3 text-center">Vp</th>
+                    <th class="py-3 px-3 text-center">Vm</th>
+                    <th class="py-3 px-3 text-center">Ea</th>
+                    <th class="py-3 px-3 text-center">Er (%)</th>
+                    <th class="py-3 px-3 text-center">Dictamen</th>
+                    <th class="py-3 px-3 text-center">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="calibraciones-tbody" class="divide-y divide-slate-200 text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VISTA 5: DOCUMENTACIÓN TÉCNICA (FASE 4) ==================== -->
+        <section id="view-documentos" class="hidden space-y-5">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between no-print">
+            <div class="flex-1">
+              <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Seleccionar Calibración / Equipo</label>
+              <select id="doc-cal-select" onchange="renderSelectedDocument()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none focus:ring-2 focus:ring-clinical-500"></select>
+            </div>
+            <div class="flex items-end">
+              <button onclick="window.print()" class="w-full md:w-auto px-5 py-2.5 bg-clinical-700 hover:bg-clinical-800 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-print"></i> Imprimir / Guardar PDF
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 no-print">
+            <button onclick="switchDocTab('certificado')" id="doctab-certificado" class="doc-tab-btn px-4 py-2 text-xs font-semibold rounded-xl bg-clinical-700 text-white shadow-sm transition">
+              <i class="fa-solid fa-certificate mr-1"></i> 1. Certificado de Calibración
+            </button>
+            <button onclick="switchDocTab('reporte')" id="doctab-reporte" class="doc-tab-btn px-4 py-2 text-xs font-semibold rounded-xl bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 transition">
+              <i class="fa-solid fa-clipboard-check mr-1"></i> 2. Reporte Técnico
+            </button>
+            <button onclick="switchDocTab('trazabilidad')" id="doctab-trazabilidad" class="doc-tab-btn px-4 py-2 text-xs font-semibold rounded-xl bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 transition">
+              <i class="fa-solid fa-diagram-project mr-1"></i> 3. Hoja de Trazabilidad
+            </button>
+            <button onclick="switchDocTab('dictamen')" id="doctab-dictamen" class="doc-tab-btn px-4 py-2 text-xs font-semibold rounded-xl bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 transition">
+              <i class="fa-solid fa-stamp mr-1"></i> 4. Dictamen de Conformidad
+            </button>
+          </div>
+
+          <div id="printable-document" class="bg-white rounded-2xl border border-slate-300 shadow-md p-6 lg:p-10 max-w-4xl mx-auto"></div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL AGREGAR / EDITAR EQUIPO ==================== -->
+  <div id="equipo-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] overflow-y-auto">
+      <div class="px-6 py-4 bg-clinical-800 text-white flex items-center justify-between sticky top-0 z-10">
+        <h3 id="equipo-modal-title" class="text-base font-bold">Agregar Nuevo Equipo Biomédico</h3>
+        <button onclick="closeEquipoModal()" class="text-slate-300 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <form id="equipo-form" onsubmit="handleSaveEquipo(event)" class="p-6 space-y-5">
+        <input type="hidden" id="eq-id" />
+
+        <!-- Datos Generales -->
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider text-clinical-700 mb-3">1. Identificación del Equipo</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Código de Inventario *</label>
+              <input type="text" id="eq-codigo" required placeholder="BIO-H2N-011" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-clinical-500" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre del Equipo *</label>
+              <input type="text" id="eq-nombre" required placeholder="Ej. Monitor de signos vitales" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-clinical-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Marca *</label>
+              <input type="text" id="eq-marca" required placeholder="Ej. Philips, Mindray" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-clinical-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Modelo *</label>
+              <input type="text" id="eq-modelo" required placeholder="Ej. IntelliVue MX450" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-clinical-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">No. de Serie *</label>
+              <input type="text" id="eq-serie" required placeholder="SN-2026-XXXX" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-clinical-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Área / Servicio *</label>
+              <select id="eq-area" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none">
+                <option value="UCI">UCI</option>
+                <option value="Urgencias">Urgencias</option>
+                <option value="Quirófano">Quirófano</option>
+                <option value="Hospitalización">Hospitalización</option>
+                <option value="UCIN">UCIN</option>
+                <option value="Consulta Externa">Consulta Externa</option>
+                <option value="Tococirugía">Tococirugía</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Intervalo Calibración</label>
+              <select id="eq-intervalo" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none">
+                <option value="6">6 meses (Semestral)</option>
+                <option value="12">12 meses (Anual)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Próxima Calibración</label>
+              <input type="date" id="eq-proxima" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Evaluación Inicial de Riesgos -->
+        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <div class="flex items-center justify-between mb-3">
+            <p class="text-xs font-bold uppercase tracking-wider text-clinical-700">2. Evaluación Inicial de Riesgos (ISO 14971)</p>
+            <span id="modal-criticidad-preview" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-teal-100 text-teal-800 border border-teal-200">Criticidad: Medio</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Riesgo Eléctrico</label>
+              <select id="eq-re" onchange="updateModalCriticidad()" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-xl bg-white">
+                <option value="Bajo">Bajo</option><option value="Medio">Medio</option><option value="Alto">Alto</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Riesgo Biológico</label>
+              <select id="eq-rb" onchange="updateModalCriticidad()" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-xl bg-white">
+                <option value="Bajo">Bajo</option><option value="Medio">Medio</option><option value="Alto">Alto</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Riesgo Mecánico</label>
+              <select id="eq-rm" onchange="updateModalCriticidad()" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-xl bg-white">
+                <option value="Bajo">Bajo</option><option value="Medio">Medio</option><option value="Alto">Alto</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Riesgo Funcional</label>
+              <select id="eq-rf" onchange="updateModalCriticidad()" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-xl bg-white">
+                <option value="Bajo">Bajo</option><option value="Medio" selected>Medio</option><option value="Alto">Alto</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Parámetro Metrológico Inicial -->
+        <div class="bg-clinical-50/60 p-4 rounded-xl border border-clinical-200/70 space-y-3">
+          <p class="text-xs font-bold uppercase tracking-wider text-clinical-700">3. Parámetro Metrológico Principal y Dictamen</p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Patrón / Analizador Requerido *</label>
+              <input type="text" id="eq-patron" required placeholder="Ej. Simulador multiparámetro (ECG, SpO2, PANI)" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Dictamen Actual *</label>
+              <select id="eq-estado" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none">
+                <option value="Conforme">Conforme</option>
+                <option value="Conforme con restricciones">Conforme con restricciones</option>
+                <option value="No conforme">No conforme</option>
+                <option value="Pendiente">Pendiente</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="modal-initial-cal-section" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-1">
+            <div class="col-span-2 sm:col-span-1">
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Parámetro (opc.)</label>
+              <input type="text" id="eq-param" placeholder="Ej. Presión" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Unidad</label>
+              <input type="text" id="eq-unidad" placeholder="mmHg" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Valor Patrón</label>
+              <input type="number" step="any" id="eq-vp" oninput="recalcModalCal()" placeholder="120" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Valor Medido</label>
+              <input type="number" step="any" id="eq-vm" oninput="recalcModalCal()" placeholder="121" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tolerancia (±)</label>
+              <input type="number" step="any" id="eq-tol" oninput="recalcModalCal()" placeholder="3" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+            </div>
+          </div>
+          <p id="modal-cal-preview" class="text-[11px] text-clinical-800 font-medium hidden"></p>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-200">
+          <button type="button" onclick="closeEquipoModal()" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">Cancelar</button>
+          <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-clinical-700 hover:bg-clinical-800 rounded-xl shadow-sm flex items-center gap-2">
+            <i class="fa-solid fa-floppy-disk"></i> Guardar Equipo
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL DE CONFIRMACIÓN PERSONALIZADO ==================== -->
+  <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center space-y-4">
+      <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto text-xl">
+        <i class="fa-solid fa-trash-can"></i>
+      </div>
+      <h3 id="confirm-title" class="text-base font-bold text-slate-800">Confirmar Eliminación</h3>
+      <p id="confirm-message" class="text-sm text-slate-600">¿Está seguro de continuar?</p>
+      <div class="flex justify-center gap-3 pt-2">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">Cancelar</button>
+        <button id="confirm-ok-btn" class="px-4 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-sm">Sí, eliminar definitivamente</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LÓGICA PRINCIPAL + PERSISTENCIA DUAL ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, getDoc, addDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // ==================== CONFIGURACIÓN DE PERSISTENCIA DUAL ====================
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'metrologia-biomedica-h2n';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+    const useFirebase = Boolean(firebaseConfig);
+
+    const LS_KEYS = {
+      EQUIPOS: 'metrologia_db_equipos',
+      CALIBRACIONES: 'metrologia_db_calibraciones',
+      SEEDED: 'metrologia_db_seeded',
+      PROFILE: 'metrologia_db_profile'
+    };
+
+    let app = null, auth = null, db = null;
+    let currentUser = null;
+    let userProfile = { nombre: 'Ing. Biomédico', role: 'Ingeniería Clínica', email: 'admin@hospital.gob.mx' };
+    let authMode = 'login';
+    let currentView = 'dashboard';
+    let currentDocTab = 'certificado';
+
+    let equiposData = [];
+    let calibracionesData = [];
+    let unsubEquipos = null;
+    let unsubCalibraciones = null;
+    let chartConformidad = null;
+    let chartCriticidad = null;
+
+    if (useFirebase) {
+      app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app);
+    }
+
+    // ==================== 10 EQUIPOS CRÍTICOS BASE ====================
+    const SAMPLE_EQUIPOS = [
+      { id: 'eq-01', codigo: 'BIO-H2N-001', nombre: 'Monitor de signos vitales', marca: 'Philips', modelo: 'IntelliVue MX450', serie: 'PH-MX450-8821', area: 'UCI', patron: 'Simulador multiparámetro (ECG, SpO2, PANI)', intervalo: 12, ultimaCalibracion: '2026-06-15', proximaCalibracion: '2027-06-15', estado: 'Conforme', rElectrico: 'Alto', rBiologico: 'Bajo', rMecanico: 'Bajo', rFuncional: 'Alto' },
+      { id: 'eq-02', codigo: 'BIO-H2N-002', nombre: 'Electrocardiógrafo', marca: 'GE Healthcare', modelo: 'MAC 2000', serie: 'GE-MAC2K-4410', area: 'Urgencias', patron: 'Simulador de ECG', intervalo: 12, ultimaCalibracion: '2026-07-10', proximaCalibracion: '2027-07-10', estado: 'Conforme', rElectrico: 'Alto', rBiologico: 'Bajo', rMecanico: 'Bajo', rFuncional: 'Medio' },
+      { id: 'eq-03', codigo: 'BIO-H2N-003', nombre: 'Desfibrilador', marca: 'ZOLL', modelo: 'R Series Plus', serie: 'ZL-RS-9032', area: 'Urgencias', patron: 'Analizador de desfibriladores', intervalo: 6, ultimaCalibracion: '2026-09-01', proximaCalibracion: '2027-03-01', estado: 'Conforme', rElectrico: 'Alto', rBiologico: 'Bajo', rMecanico: 'Medio', rFuncional: 'Alto' },
+      { id: 'eq-04', codigo: 'BIO-H2N-004', nombre: 'Oxímetro de pulso', marca: 'Masimo', modelo: 'Rad-97', serie: 'MS-R97-1182', area: 'Hospitalización', patron: 'Simulador óptico de SpO2', intervalo: 12, ultimaCalibracion: '2026-05-20', proximaCalibracion: '2027-05-20', estado: 'Conforme', rElectrico: 'Bajo', rBiologico: 'Medio', rMecanico: 'Bajo', rFuncional: 'Medio' },
+      { id: 'eq-05', codigo: 'BIO-H2N-005', nombre: 'Bomba de infusión', marca: 'B. Braun', modelo: 'Infusomat Space', serie: 'BB-INF-6620', area: 'UCI', patron: 'Analizador de flujo para bombas de infusión', intervalo: 12, ultimaCalibracion: '2026-08-12', proximaCalibracion: '2027-08-12', estado: 'Conforme', rElectrico: 'Medio', rBiologico: 'Medio', rMecanico: 'Medio', rFuncional: 'Alto' },
+      { id: 'eq-06', codigo: 'BIO-H2N-006', nombre: 'Ventilador mecánico', marca: 'Dräger', modelo: 'Evita V300', serie: 'DR-EV300-7741', area: 'UCI', patron: 'Analizador de ventiladores', intervalo: 6, ultimaCalibracion: '2026-06-25', proximaCalibracion: '2026-12-25', estado: 'Conforme', rElectrico: 'Alto', rBiologico: 'Alto', rMecanico: 'Alto', rFuncional: 'Alto' },
+      { id: 'eq-07', codigo: 'BIO-H2N-007', nombre: 'Termómetro clínico', marca: 'Welch Allyn', modelo: 'SureTemp Plus 690', serie: 'WA-ST690-3305', area: 'Hospitalización', patron: 'Baño térmico / Calibrador de bloque seco', intervalo: 12, ultimaCalibracion: '2026-04-18', proximaCalibracion: '2027-04-18', estado: 'Conforme', rElectrico: 'Bajo', rBiologico: 'Alto', rMecanico: 'Bajo', rFuncional: 'Medio' },
+      { id: 'eq-08', codigo: 'BIO-H2N-008', nombre: 'Esfigmomanómetro', marca: 'Welch Allyn', modelo: 'DS66 Trigger', serie: 'WA-DS66-5190', area: 'Consulta Externa', patron: 'Analizador de presión arterial', intervalo: 12, ultimaCalibracion: '2026-11-15', proximaCalibracion: '2026-12-01', estado: 'No conforme', rElectrico: 'Bajo', rBiologico: 'Medio', rMecanico: 'Bajo', rFuncional: 'Medio' },
+      { id: 'eq-09', codigo: 'BIO-H2N-009', nombre: 'Incubadora neonatal', marca: 'GE Healthcare', modelo: 'Giraffe Omnibed', serie: 'GE-GIR-2094', area: 'UCIN', patron: 'Analizador de incubadoras', intervalo: 6, ultimaCalibracion: '2026-09-10', proximaCalibracion: '2027-03-10', estado: 'Conforme', rElectrico: 'Alto', rBiologico: 'Alto', rMecanico: 'Medio', rFuncional: 'Alto' },
+      { id: 'eq-10', codigo: 'BIO-H2N-010', nombre: 'Electrobisturí', marca: 'Medtronic', modelo: 'Valleylab FT10', serie: 'MD-FT10-5518', area: 'Quirófano', patron: 'Analizador de electrocirugía', intervalo: 6, ultimaCalibracion: '2026-10-05', proximaCalibracion: '2027-04-05', estado: 'Conforme', rElectrico: 'Alto', rBiologico: 'Medio', rMecanico: 'Medio', rFuncional: 'Alto' }
+    ];
+
+    const SAMPLE_CALIBRACIONES = [
+      { id: 'cal-01', folio: 'CAL-H2N-2026-001', equipoId: 'eq-01', equipoNombre: 'Monitor de signos vitales', fecha: '2026-06-15', seguridadElectrica: 'Pasa', temp: 22.1, humedad: 44.5, patron: 'Simulador multiparámetro Fluke ProSim 8', certPatron: 'CENAM-LAB-2026-101', parametro: 'Frecuencia cardiaca', unidad: 'lpm', vp: 80, l1: 81, l2: 81, l3: 81, vm: 81, sd: 0, ea: 1, er: 1.25, tolVal: 2, tolTipo: 'abs', dictamen: 'Conforme', observaciones: 'Inspección física y alarmas visuales/auditivas correctas.' },
+      { id: 'cal-02', folio: 'CAL-H2N-2026-002', equipoId: 'eq-02', equipoNombre: 'Electrocardiógrafo', fecha: '2026-07-10', seguridadElectrica: 'Pasa', temp: 21.8, humedad: 46.0, patron: 'Simulador de ECG Fluke ProSim 4', certPatron: 'CENAM-LAB-2026-104', parametro: 'Amplitud de onda', unidad: 'mV', vp: 1.00, l1: 0.98, l2: 0.98, l3: 0.98, vm: 0.98, sd: 0, ea: -0.02, er: 2.00, tolVal: 5, tolTipo: 'pct', dictamen: 'Conforme', observaciones: 'Velocidad de papel 25 mm/s verificada sin deriva.' },
+      { id: 'cal-03', folio: 'CAL-H2N-2026-003', equipoId: 'eq-03', equipoNombre: 'Desfibrilador', fecha: '2026-09-01', seguridadElectrica: 'Pasa', temp: 22.0, humedad: 45.0, patron: 'Analizador de desfibriladores Impulse 7000DP', certPatron: 'CENAM-LAB-2026-110', parametro: 'Energía descargada', unidad: 'J', vp: 200, l1: 193.5, l2: 194.0, l3: 194.5, vm: 194.0, sd: 0.5, ea: -6.0, er: 3.00, tolVal: 15, tolTipo: 'pct', dictamen: 'Conforme', observaciones: 'Tiempo de carga < 5 s. Sincronización con onda R correcta.' },
+      { id: 'cal-04', folio: 'CAL-H2N-2026-004', equipoId: 'eq-04', equipoNombre: 'Oxímetro de pulso', fecha: '2026-05-20', seguridadElectrica: 'N/A', temp: 22.3, humedad: 43.0, patron: 'Simulador óptico de SpO2 Fluke SPOT Light', certPatron: 'CENAM-LAB-2026-115', parametro: 'Saturación SpO2', unidad: '%', vp: 98, l1: 97, l2: 97, l3: 97, vm: 97, sd: 0, ea: -1.0, er: 1.02, tolVal: 2, tolTipo: 'abs', dictamen: 'Conforme', observaciones: 'Sensor óptico íntegro, lectura estable.' },
+      { id: 'cal-05', folio: 'CAL-H2N-2026-005', equipoId: 'eq-05', equipoNombre: 'Bomba de infusión', fecha: '2026-08-12', seguridadElectrica: 'Pasa', temp: 21.5, humedad: 47.0, patron: 'Analizador de flujo IDA-5', certPatron: 'CENAM-LAB-2026-120', parametro: 'Flujo volumétrico', unidad: 'mL/h', vp: 100, l1: 103.2, l2: 103.5, l3: 103.8, vm: 103.5, sd: 0.3, ea: 3.5, er: 3.50, tolVal: 5, tolTipo: 'pct', dictamen: 'Conforme', observaciones: 'Alarma de oclusión y detección de burbujas operativas.' },
+      { id: 'cal-06', folio: 'CAL-H2N-2026-006', equipoId: 'eq-06', equipoNombre: 'Ventilador mecánico', fecha: '2026-06-25', seguridadElectrica: 'Pasa', temp: 22.0, humedad: 45.2, patron: 'Analizador de ventiladores VT650', certPatron: 'CENAM-LAB-2026-125', parametro: 'Volumen tidal', unidad: 'mL', vp: 500, l1: 484, l2: 485, l3: 486, vm: 485, sd: 1.0, ea: -15, er: 3.00, tolVal: 10, tolTipo: 'pct', dictamen: 'Conforme', observaciones: 'PEEP, presión pico y FiO2 dentro de especificación.' },
+      { id: 'cal-07', folio: 'CAL-H2N-2026-007', equipoId: 'eq-07', equipoNombre: 'Termómetro clínico', fecha: '2026-04-18', seguridadElectrica: 'N/A', temp: 22.0, humedad: 44.0, patron: 'Calibrador de bloque seco Fluke 9142', certPatron: 'CENAM-LAB-2026-130', parametro: 'Temperatura clínica', unidad: '°C', vp: 37.00, l1: 37.10, l2: 37.10, l3: 37.10, vm: 37.10, sd: 0, ea: 0.10, er: 0.27, tolVal: 0.20, tolTipo: 'abs', dictamen: 'Conforme', observaciones: 'Verificación en 35 °C, 37 °C y 40 °C aprobada.' },
+      { id: 'cal-08', folio: 'CAL-H2N-2026-008', equipoId: 'eq-08', equipoNombre: 'Esfigmomanómetro', fecha: '2026-11-15', seguridadElectrica: 'N/A', temp: 22.4, humedad: 46.5, patron: 'Analizador de presión arterial DPM4', certPatron: 'CENAM-LAB-2026-135', parametro: 'Presión estática', unidad: 'mmHg', vp: 120.0, l1: 124.2, l2: 124.5, l3: 124.8, vm: 124.5, sd: 0.3, ea: 4.5, er: 3.75, tolVal: 3.0, tolTipo: 'abs', dictamen: 'No conforme', observaciones: 'Desviación +4.5 mmHg superior a ±3.0 mmHg. Retirar de servicio para ajuste o sustitución.' },
+      { id: 'cal-09', folio: 'CAL-H2N-2026-009', equipoId: 'eq-09', equipoNombre: 'Incubadora neonatal', fecha: '2026-09-10', seguridadElectrica: 'Pasa', temp: 22.2, humedad: 45.0, patron: 'Analizador de incubadoras INCU II', certPatron: 'CENAM-LAB-2026-140', parametro: 'Temperatura de aire', unidad: '°C', vp: 36.0, l1: 36.1, l2: 36.2, l3: 36.3, vm: 36.2, sd: 0.1, ea: 0.2, er: 0.56, tolVal: 0.5, tolTipo: 'abs', dictamen: 'Conforme', observaciones: 'Nivel de ruido < 55 dB y humedad relativa estable.' },
+      { id: 'cal-10', folio: 'CAL-H2N-2026-010', equipoId: 'eq-10', equipoNombre: 'Electrobisturí', fecha: '2026-10-05', seguridadElectrica: 'Pasa', temp: 21.9, humedad: 44.8, patron: 'Analizador de electrocirugía QA-ES III', certPatron: 'CENAM-LAB-2026-145', parametro: 'Potencia (corte puro)', unidad: 'W', vp: 100.0, l1: 91.5, l2: 92.0, l3: 92.5, vm: 92.0, sd: 0.5, ea: -8.0, er: 8.00, tolVal: 20, tolTipo: 'pct', dictamen: 'Conforme', observaciones: 'Corrientes de fuga HF y retorno de placa neutra aprobados.' }
+    ];
+
+    // ==================== CAPA DE PERSISTENCIA DUAL (FIRESTORE + LOCALSTORAGE) ====================
+    function updateSaveIndicator() {
+      const now = new Date().toLocaleTimeString('es-MX', { hour12: false });
+      document.getElementById('save-status-meta').textContent = `${equiposData.length} equipos · ${now}`;
+      document.getElementById('storage-mode-badge').textContent = useFirebase ? 'Modo: Nube sincronizada' : 'Modo: Base de datos local';
+    }
+
+    function saveLocalState() {
+      try {
+        localStorage.setItem(LS_KEYS.EQUIPOS, JSON.stringify(equiposData));
+        localStorage.setItem(LS_KEYS.CALIBRACIONES, JSON.stringify(calibracionesData));
+        localStorage.setItem(LS_KEYS.SEEDED, 'true');
+        updateSaveIndicator();
+      } catch (e) {
+        console.error('Error localStorage:', e);
+      }
+    }
+
+    async function initDatabase() {
+      if (useFirebase && db && currentUser) {
+        const metaRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'meta', 'config');
+        const eqCol = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'equipos');
+        const calCol = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'calibraciones');
+
+        const metaSnap = await getDoc(metaRef);
+        if (!metaSnap.exists() || !metaSnap.data().seeded) {
+          await seedSampleData();
+        }
+
+        unsubEquipos = onSnapshot(eqCol, (snap) => {
+          equiposData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          equiposData.sort((a, b) => (a.codigo || '').localeCompare(b.codigo || ''));
+          updateSaveIndicator();
+          refreshAllViews();
+        }, (err) => showToast('Error sincronizando equipos: ' + err.message, 'error'));
+
+        unsubCalibraciones = onSnapshot(calCol, (snap) => {
+          calibracionesData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          calibracionesData.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+          refreshAllViews();
+        }, (err) => showToast('Error sincronizando calibraciones: ' + err.message, 'error'));
+      } else {
+        // Persistencia real en localStorage (Netlify / GitHub Pages / Local)
+        const alreadySeeded = localStorage.getItem(LS_KEYS.SEEDED) === 'true';
+        if (!alreadySeeded) {
+          equiposData = JSON.parse(JSON.stringify(SAMPLE_EQUIPOS));
+          calibracionesData = JSON.parse(JSON.stringify(SAMPLE_CALIBRACIONES));
+          saveLocalState();
+        } else {
+          equiposData = JSON.parse(localStorage.getItem(LS_KEYS.EQUIPOS) || '[]');
+          calibracionesData = JSON.parse(localStorage.getItem(LS_KEYS.CALIBRACIONES) || '[]');
+          updateSaveIndicator();
+        }
+        refreshAllViews();
+      }
+    }
+
+    async function seedSampleData() {
+      if (useFirebase && db && currentUser) {
+        for (const eq of SAMPLE_EQUIPOS) {
+          await setDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'equipos', eq.id), eq);
+        }
+        for (const cal of SAMPLE_CALIBRACIONES) {
+          await setDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'calibraciones', cal.id), cal);
+        }
+        await setDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'meta', 'config'), { seeded: true }, { merge: true });
+      } else {
+        equiposData = JSON.parse(JSON.stringify(SAMPLE_EQUIPOS));
+        calibracionesData = JSON.parse(JSON.stringify(SAMPLE_CALIBRACIONES));
+        saveLocalState();
+        refreshAllViews();
+      }
+      showToast('10 equipos críticos de ejemplo restaurados', 'info');
+    }
+
+    async function persistSaveEquipo(id, payload) {
+      if (useFirebase && db && currentUser) {
+        if (id) {
+          await setDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'equipos', id), payload, { merge: true });
+          return id;
+        } else {
+          const ref = await addDoc(collection(db, 'artifacts', appId, 'users', currentUser.uid, 'equipos'), payload);
+          return ref.id;
+        }
+      } else {
+        if (id) {
+          const idx = equiposData.findIndex(x => x.id === id);
+          if (idx !== -1) equiposData[idx] = { ...equiposData[idx], ...payload, id };
+          saveLocalState();
+          refreshAllViews();
+          return id;
+        } else {
+          const newId = 'eq-' + Date.now();
+          equiposData.push({ id: newId, ...payload });
+          equiposData.sort((a, b) => (a.codigo || '').localeCompare(b.codigo || ''));
+          saveLocalState();
+          refreshAllViews();
+          return newId;
+        }
+      }
+    }
+
+    async function persistDeleteEquipo(id) {
+      if (useFirebase && db && currentUser) {
+        await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'equipos', id));
+      } else {
+        equiposData = equiposData.filter(e => e.id !== id);
+        saveLocalState();
+        refreshAllViews();
+      }
+    }
+
+    async function persistSaveCalibracion(payload, equipoUpdate) {
+      if (useFirebase && db && currentUser) {
+        await addDoc(collection(db, 'artifacts', appId, 'users', currentUser.uid, 'calibraciones'), payload);
+        if (equipoUpdate) {
+          await updateDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'equipos', payload.equipoId), equipoUpdate);
+        }
+      } else {
+        const newCal = { id: 'cal-' + Date.now(), ...payload };
+        calibracionesData.unshift(newCal);
+        if (equipoUpdate) {
+          const idx = equiposData.findIndex(e => e.id === payload.equipoId);
+          if (idx !== -1) equiposData[idx] = { ...equiposData[idx], ...equipoUpdate };
+        }
+        saveLocalState();
+        refreshAllViews();
+      }
+    }
+
+    async function persistDeleteCalibracion(id) {
+      if (useFirebase && db && currentUser) {
+        await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'calibraciones', id));
+      } else {
+        calibracionesData = calibracionesData.filter(c => c.id !== id);
+        saveLocalState();
+        refreshAllViews();
+      }
+    }
+
+    // ==================== UTILIDADES UI ====================
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const colors = { success: 'bg-emerald-600 text-white', error: 'bg-rose-600 text-white', info: 'bg-clinical-700 text-white' };
+      const icon = type === 'success' ? 'fa-circle-check' : type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-info';
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-xs font-semibold ${colors[type] || colors.info} transition-all duration-300`;
+      el.innerHTML = `<i class="fa-solid ${icon}"></i><span>${msg}</span>`;
+      container.appendChild(el);
+      setTimeout(() => { el.classList.add('opacity-0', 'translate-x-4'); setTimeout(() => el.remove(), 300); }, 3200);
+    }
+
+    window.switchAuthTab = function(mode) {
+      authMode = mode;
+      const isReg = mode === 'register';
+      document.getElementById('register-fields').classList.toggle('hidden', !isReg);
+      document.getElementById('tab-login').className = isReg
+        ? 'flex-1 py-3 text-sm font-medium text-slate-500 hover:text-slate-700 transition'
+        : 'flex-1 py-3 text-sm font-semibold text-clinical-700 border-b-2 border-clinical-700 bg-white transition';
+      document.getElementById('tab-register').className = isReg
+        ? 'flex-1 py-3 text-sm font-semibold text-clinical-700 border-b-2 border-clinical-700 bg-white transition'
+        : 'flex-1 py-3 text-sm font-medium text-slate-500 hover:text-slate-700 transition';
+      document.getElementById('auth-submit-text').textContent = isReg ? 'Registrar e Ingresar' : 'Ingresar al Sistema';
+    };
+
+    window.handleAuthSubmit = async function(e) {
+      e.preventDefault();
+      const btn = document.getElementById('auth-submit-btn');
+      btn.disabled = true;
+
+      const email = document.getElementById('auth-email').value.trim();
+      const nameInput = document.getElementById('auth-name').value.trim();
+      const roleInput = document.getElementById('auth-role').value;
+
+      try {
+        if (useFirebase && auth) {
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            currentUser = (await signInWithCustomToken(auth, __initial_auth_token)).user;
+          } else {
+            currentUser = (await signInAnonymously(auth)).user;
+          }
+        } else {
+          currentUser = { uid: 'local-user' };
+        }
+
+        const defaultName = email.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+        userProfile = {
+          nombre: authMode === 'register' && nameInput ? nameInput : defaultName,
+          role: authMode === 'register' ? roleInput : 'Ingeniero Biomédico',
+          email
+        };
+
+        try { localStorage.setItem(LS_KEYS.PROFILE, JSON.stringify(userProfile)); } catch (_) {}
+
+        updateUserHeader();
+        document.getElementById('login-screen').classList.add('hidden');
+        document.getElementById('app-shell').classList.remove('hidden');
+        document.getElementById('cal-fecha').value = new Date().toISOString().split('T')[0];
+
+        await initDatabase();
+        showToast(`Bienvenido, ${userProfile.nombre}`, 'success');
+      } catch (err) {
+        showToast('Error al iniciar sesión: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    window.handleLogout = function() {
+      if (unsubEquipos) unsubEquipos();
+      if (unsubCalibraciones) unsubCalibraciones();
+      currentUser = null;
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+      showToast('Sesión cerrada correctamente', 'info');
+    };
+
+    function updateUserHeader() {
+      document.getElementById('user-display-name').textContent = userProfile.nombre;
+      document.getElementById('user-display-role').textContent = userProfile.role;
+      const initials = userProfile.nombre.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+      document.getElementById('user-avatar').textContent = initials || 'IB';
+    }
+
+    // ==================== NAVEGACIÓN ====================
+    window.navigate = function(view) {
+      currentView = view;
+      const views = ['dashboard', 'inventario', 'riesgos', 'calibraciones', 'documentos'];
+      const titles = {
+        dashboard: ['Panel Principal', 'Indicadores de confiabilidad metrológica en tiempo real'],
+        inventario: ['Inventario de Equipos Biomédicos', 'Gestión CRUD con persistencia real'],
+        riesgos: ['Matriz de Evaluación de Riesgos (Fase 1)', 'Clasificación ISO 14971 y criticidad operativa'],
+        calibraciones: ['Controles de Calidad y Calibraciones (Fases 2 y 3)', 'Calculadora metrológica e historial de verificaciones'],
+        documentos: ['Documentación Técnica Oficial (Fase 4)', 'Certificados, reportes, trazabilidad y dictámenes']
+      };
+      views.forEach(v => {
+        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
+        document.getElementById(`nav-${v}`).classList.toggle('active', v === view);
+      });
+      document.getElementById('page-title').textContent = titles[view][0];
+      document.getElementById('page-subtitle').textContent = titles[view][1];
+
+      const sidebar = document.getElementById('sidebar');
+      if (!sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) toggleMobileSidebar();
+      refreshAllViews();
+    };
+
+    window.toggleMobileSidebar = function() {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.toggle('hidden');
+    };
+
+    // ==================== CÁLCULO DE CRITICIDAD ====================
+    function calcCriticidad(eq) {
+      const scoreMap = { 'Alto': 3, 'Medio': 2, 'Bajo': 1 };
+      const total = (scoreMap[eq.rElectrico] || 1) + (scoreMap[eq.rBiologico] || 1) + (scoreMap[eq.rMecanico] || 1) + (scoreMap[eq.rFuncional] || 1);
+      if (total >= 9 || (eq.rElectrico === 'Alto' && eq.rFuncional === 'Alto' && (eq.rBiologico === 'Alto' || eq.rMecanico === 'Medio' || eq.rMecanico === 'Alto'))) {
+        return { nivel: 'Crítico', periodicidad: 'Control Trimestral · Calibración Semestral', badge: 'bg-rose-100 text-rose-700 border-rose-200' };
+      }
+      if (total >= 8 || (eq.rElectrico === 'Alto' && eq.rFuncional === 'Alto')) {
+        return { nivel: 'Alto', periodicidad: 'Control Semestral · Calibración Anual', badge: 'bg-amber-100 text-amber-800 border-amber-200' };
+      }
+      if (total >= 7) {
+        return { nivel: 'Medio-Alto', periodicidad: 'Control Semestral · Calibración Anual', badge: 'bg-sky-100 text-sky-800 border-sky-200' };
+      }
+      return { nivel: 'Medio', periodicidad: 'Control Semestral · Calibración Anual', badge: 'bg-teal-100 text-teal-800 border-teal-200' };
+    }
+
+    function estadoBadge(estado) {
+      if (estado === 'Conforme') return '<span class="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-700">Conforme</span>';
+      if (estado === 'No conforme') return '<span class="px-2.5 py-1 text-xs font-semibold rounded-full bg-rose-100 text-rose-700">No conforme</span>';
+      if (estado === 'Conforme con restricciones') return '<span class="px-2.5 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-800">Con restricciones</span>';
+      return '<span class="px-2.5 py-1 text-xs font-semibold rounded-full bg-slate-100 text-slate-600">Pendiente</span>';
+    }
+
+    function refreshAllViews() {
+      renderDashboard();
+      renderEquiposTable();
+      renderRiesgosTable();
+      populateCalibracionSelects();
+      renderCalibracionesTable();
+      populateDocSelect();
+      renderSelectedDocument();
+    }
+
+    // ==================== DASHBOARD ====================
+    function renderDashboard() {
+      const total = equiposData.length;
+      const conformes = equiposData.filter(e => e.estado === 'Conforme').length;
+      const noConformes = equiposData.filter(e => e.estado === 'No conforme').length;
+      const restricciones = equiposData.filter(e => e.estado === 'Conforme con restricciones').length;
+      const pendientes = equiposData.filter(e => e.estado === 'Pendiente').length;
+      const criticos = equiposData.filter(e => calcCriticidad(e).nivel === 'Crítico').length;
+      const pctConformes = total > 0 ? Math.round((conformes / total) * 100) : 0;
+
+      document.getElementById('kpi-total').textContent = total;
+      document.getElementById('kpi-conformes-pct').textContent = `${pctConformes}%`;
+      document.getElementById('kpi-conformes-count').textContent = `${conformes} eq.`;
+      document.getElementById('kpi-noconformes').textContent = noConformes;
+      document.getElementById('kpi-criticos').textContent = criticos;
+
+      const ctx1 = document.getElementById('chart-conformidad').getContext('2d');
+      if (chartConformidad) chartConformidad.destroy();
+      chartConformidad = new Chart(ctx1, {
+        type: 'doughnut',
+        data: {
+          labels: ['Conforme', 'No conforme', 'Con restricciones', 'Pendiente'],
+          datasets: [{ data: [conformes, noConformes, restricciones, pendientes], backgroundColor: ['#10b981', '#e11d48', '#f59e0b', '#94a3b8'], borderWidth: 2, borderColor: '#ffffff' }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+      });
+
+      const critCounts = { 'Crítico': 0, 'Alto': 0, 'Medio-Alto': 0, 'Medio': 0 };
+      equiposData.forEach(e => { const c = calcCriticidad(e).nivel; if (critCounts[c] !== undefined) critCounts[c]++; });
+
+      const ctx2 = document.getElementById('chart-criticidad').getContext('2d');
+      if (chartCriticidad) chartCriticidad.destroy();
+      chartCriticidad = new Chart(ctx2, {
+        type: 'bar',
+        data: {
+          labels: Object.keys(critCounts),
+          datasets: [{ label: 'Equipos', data: Object.values(critCounts), backgroundColor: ['#e11d48', '#f59e0b', '#0284c7', '#14b8a6'], borderRadius: 8 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+      });
+
+      const alertsDiv = document.getElementById('dashboard-alerts');
+      const in30Days = new Date();
+      in30Days.setDate(in30Days.getDate() + 30);
+
+      const alerts = [];
+      equiposData.forEach(eq => {
+        if (eq.estado === 'No conforme') {
+          alerts.push({ type: 'danger', eq, text: `${eq.nombre} (${eq.codigo}) en ${eq.area} está NO CONFORME. Requiere ajuste y recalibración.` });
+        } else if (eq.proximaCalibracion && new Date(eq.proximaCalibracion + 'T00:00:00') <= in30Days) {
+          alerts.push({ type: 'warn', eq, text: `${eq.nombre} (${eq.codigo}) vence calibración el ${eq.proximaCalibracion}.` });
+        }
+      });
+
+      if (alerts.length === 0) {
+        alertsDiv.innerHTML = `<div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm flex items-center gap-2"><i class="fa-solid fa-check-circle"></i> Sin alertas críticas activas en el inventario actual.</div>`;
+      } else {
+        alertsDiv.innerHTML = alerts.map(a => `
+          <div class="p-3.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 ${a.type === 'danger' ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-amber-50 border-amber-200 text-amber-800'}">
+            <div class="flex items-center gap-2.5 text-xs sm:text-sm font-medium">
+              <i class="fa-solid ${a.type === 'danger' ? 'fa-circle-xmark text-rose-600' : 'fa-clock text-amber-600'}"></i>
+              <span>${a.text}</span>
+            </div>
+            <button onclick="quickCalibrate('${a.eq.id}')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-slate-200 text-clinical-700 hover:bg-slate-50">Calibrar</button>
+          </div>
+        `).join('');
+      }
+    }
+
+    window.quickCalibrate = function(eqId) {
+      navigate('calibraciones');
+      document.getElementById('cal-equipo-id').value = eqId;
+      onSelectCalEquipo();
+    };
+
+    window.quickDocs = function(eqId) {
+      const cal = calibracionesData.find(c => c.equipoId === eqId);
+      navigate('documentos');
+      if (cal) {
+        document.getElementById('doc-cal-select').value = cal.id;
+        renderSelectedDocument();
+      } else {
+        showToast('Este equipo aún no tiene calibraciones registradas', 'info');
+      }
+    };
+
+    // ==================== INVENTARIO CRUD ====================
+    window.renderEquiposTable = function() {
+      const q = (document.getElementById('search-equipos').value || '').toLowerCase();
+      const fArea = document.getElementById('filter-area').value;
+      const fEstado = document.getElementById('filter-estado').value;
+      const fCrit = document.getElementById('filter-criticidad').value;
+
+      const filtered = equiposData.filter(eq => {
+        const matchQ = `${eq.codigo} ${eq.nombre} ${eq.marca} ${eq.modelo} ${eq.serie} ${eq.area}`.toLowerCase().includes(q);
+        const matchA = !fArea || eq.area === fArea;
+        const matchE = !fEstado || eq.estado === fEstado;
+        const matchC = !fCrit || calcCriticidad(eq).nivel === fCrit;
+        return matchQ && matchA && matchE && matchC;
+      });
+
+      const tbody = document.getElementById('equipos-tbody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-slate-400">No hay equipos registrados que coincidan con la búsqueda.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(eq => {
+        const crit = calcCriticidad(eq);
+        const safeName = (eq.nombre || '').replace(/'/g, "\\'");
+        const safeCode = (eq.codigo || '').replace(/'/g, "\\'");
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-3 px-4 font-mono text-xs font-bold text-clinical-700">${eq.codigo}</td>
+            <td class="py-3 px-4">
+              <p class="font-semibold text-slate-800">${eq.nombre}</p>
+              <p class="text-xs text-slate-400 truncate max-w-[200px]" title="${eq.patron}">${eq.patron}</p>
+            </td>
+            <td class="py-3 px-4 text-xs text-slate-600">
+              <p class="font-medium text-slate-800">${eq.marca} ${eq.modelo}</p>
+              <p class="text-slate-400">S/N: ${eq.serie}</p>
+            </td>
+            <td class="py-3 px-4 text-xs font-medium text-slate-700">${eq.area}</td>
+            <td class="py-3 px-4"><span class="px-2 py-0.5 text-xs font-semibold rounded-full border ${crit.badge}">${crit.nivel}</span></td>
+            <td class="py-3 px-4 text-xs text-slate-600">${eq.proximaCalibracion || 'Sin definir'}</td>
+            <td class="py-3 px-4">${estadoBadge(eq.estado)}</td>
+            <td class="py-3 px-4 text-center">
+              <div class="flex items-center justify-center gap-1">
+                <button onclick="openEquipoModal('${eq.id}')" title="Editar" class="p-1.5 text-clinical-600 hover:bg-clinical-50 rounded-lg"><i class="fa-solid fa-pen-to-square"></i></button>
+                <button onclick="quickCalibrate('${eq.id}')" title="Calibrar" class="p-1.5 text-tealmed-600 hover:bg-tealmed-50 rounded-lg"><i class="fa-solid fa-sliders"></i></button>
+                <button onclick="quickDocs('${eq.id}')" title="Documentos" class="p-1.5 text-sky-600 hover:bg-sky-50 rounded-lg"><i class="fa-solid fa-file-contract"></i></button>
+                <button onclick="confirmDeleteEquipo('${eq.id}', '${safeName}', '${safeCode}')" title="Eliminar definitivamente" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg"><i class="fa-solid fa-trash"></i></button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    };
+
+    window.updateModalCriticidad = function() {
+      const crit = calcCriticidad({
+        rElectrico: document.getElementById('eq-re').value,
+        rBiologico: document.getElementById('eq-rb').value,
+        rMecanico: document.getElementById('eq-rm').value,
+        rFuncional: document.getElementById('eq-rf').value
+      });
+      const el = document.getElementById('modal-criticidad-preview');
+      el.textContent = `Criticidad: ${crit.nivel}`;
+      el.className = `px-2.5 py-0.5 text-xs font-bold rounded-full border ${crit.badge}`;
+    };
+
+    window.recalcModalCal = function() {
+      const vp = parseFloat(document.getElementById('eq-vp').value);
+      const vm = parseFloat(document.getElementById('eq-vm').value);
+      const tol = parseFloat(document.getElementById('eq-tol').value);
+      const preview = document.getElementById('modal-cal-preview');
+      if ([vp, vm, tol].some(isNaN)) {
+        preview.classList.add('hidden');
+        return;
+      }
+      const ea = vm - vp;
+      const er = vp !== 0 ? (Math.abs(ea) / Math.abs(vp)) * 100 : 0;
+      const ok = Math.abs(ea) <= tol;
+      document.getElementById('eq-estado').value = ok ? 'Conforme' : 'No conforme';
+      preview.textContent = `Error Abs: ${ea >= 0 ? '+' : ''}${ea.toFixed(2)} | Error Rel: ${er.toFixed(2)}% → Dictamen automático: ${ok ? 'Conforme' : 'No conforme'}`;
+      preview.classList.remove('hidden');
+    };
+
+    window.openEquipoModal = function(id = null) {
+      const modal = document.getElementById('equipo-modal');
+      document.getElementById('equipo-form').reset();
+      document.getElementById('eq-id').value = '';
+      document.getElementById('modal-cal-preview').classList.add('hidden');
+
+      if (id) {
+        const eq = equiposData.find(e => e.id === id);
+        if (!eq) return;
+        document.getElementById('equipo-modal-title').textContent = 'Editar Equipo Biomédico';
+        document.getElementById('eq-id').value = eq.id;
+        document.getElementById('eq-codigo').value = eq.codigo;
+        document.getElementById('eq-nombre').value = eq.nombre;
+        document.getElementById('eq-marca').value = eq.marca;
+        document.getElementById('eq-modelo').value = eq.modelo;
+        document.getElementById('eq-serie').value = eq.serie;
+        document.getElementById('eq-area').value = eq.area;
+        document.getElementById('eq-patron').value = eq.patron;
+        document.getElementById('eq-intervalo').value = eq.intervalo || 12;
+        document.getElementById('eq-estado').value = eq.estado || 'Pendiente';
+        document.getElementById('eq-proxima').value = eq.proximaCalibracion || '';
+        document.getElementById('eq-re').value = eq.rElectrico || 'Bajo';
+        document.getElementById('eq-rb').value = eq.rBiologico || 'Bajo';
+        document.getElementById('eq-rm').value = eq.rMecanico || 'Bajo';
+        document.getElementById('eq-rf').value = eq.rFuncional || 'Medio';
+        document.getElementById('modal-initial-cal-section').classList.add('hidden');
+      } else {
+        document.getElementById('equipo-modal-title').textContent = 'Agregar Nuevo Equipo Biomédico';
+        const nextNum = String(equiposData.length + 1).padStart(3, '0');
+        document.getElementById('eq-codigo').value = `BIO-H2N-${nextNum}`;
+        const nextYr = new Date();
+        nextYr.setFullYear(nextYr.getFullYear() + 1);
+        document.getElementById('eq-proxima').value = nextYr.toISOString().split('T')[0];
+        document.getElementById('modal-initial-cal-section').classList.remove('hidden');
+      }
+
+      updateModalCriticidad();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.closeEquipoModal = function() {
+      const modal = document.getElementById('equipo-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    window.handleSaveEquipo = async function(e) {
+      e.preventDefault();
+      const id = document.getElementById('eq-id').value;
+      const today = new Date().toISOString().split('T')[0];
+
+      const payload = {
+        codigo: document.getElementById('eq-codigo').value.trim(),
+        nombre: document.getElementById('eq-nombre').value.trim(),
+        marca: document.getElementById('eq-marca').value.trim(),
+        modelo: document.getElementById('eq-modelo').value.trim(),
+        serie: document.getElementById('eq-serie').value.trim(),
+        area: document.getElementById('eq-area').value,
+        patron: document.getElementById('eq-patron').value.trim(),
+        intervalo: parseInt(document.getElementById('eq-intervalo').value, 10),
+        estado: document.getElementById('eq-estado').value,
+        ultimaCalibracion: today,
+        proximaCalibracion: document.getElementById('eq-proxima').value,
+        rElectrico: document.getElementById('eq-re').value,
+        rBiologico: document.getElementById('eq-rb').value,
+        rMecanico: document.getElementById('eq-rm').value,
+        rFuncional: document.getElementById('eq-rf').value
+      };
+
+      try {
+        const savedId = await persistSaveEquipo(id, payload);
+
+        // Si es nuevo y llenó parámetro metrológico inicial, crear calibración automática
+        if (!id) {
+          const param = document.getElementById('eq-param').value.trim();
+          const vp = parseFloat(document.getElementById('eq-vp').value);
+          const vm = parseFloat(document.getElementById('eq-vm').value);
+          const tol = parseFloat(document.getElementById('eq-tol').value);
+          if (param && !isNaN(vp) && !isNaN(vm) && !isNaN(tol)) {
+            const ea = Number((vm - vp).toFixed(3));
+            const er = vp !== 0 ? Number(((Math.abs(ea) / Math.abs(vp)) * 100).toFixed(2)) : 0;
+            const folio = `CAL-H2N-${today.slice(0, 4)}-${String(calibracionesData.length + 1).padStart(3, '0')}`;
+            await persistSaveCalibracion({
+              folio,
+              equipoId: savedId,
+              equipoNombre: payload.nombre,
+              fecha: today,
+              seguridadElectrica: 'Pasa',
+              temp: 22.0,
+              humedad: 45.0,
+              patron: payload.patron,
+              certPatron: 'CENAM-LAB-2026-412',
+              parametro: param,
+              unidad: document.getElementById('eq-unidad').value.trim() || 'u',
+              vp, l1: vm, l2: vm, l3: vm, vm, sd: 0, ea, er,
+              tolVal: tol, tolTipo: 'abs',
+              dictamen: payload.estado,
+              observaciones: 'Registro metrológico inicial al dar de alta el equipo.'
+            }, null);
+          }
+        }
+
+        closeEquipoModal();
+        showToast(id ? `Equipo "${payload.nombre}" actualizado` : `Equipo "${payload.nombre}" guardado en la base de datos`, 'success');
+      } catch (err) {
+        showToast('Error al guardar equipo: ' + err.message, 'error');
+      }
+    };
+
+    window.confirmDeleteEquipo = function(id, nombre, codigo) {
+      openConfirmModal(
+        'Eliminar Equipo Definitivamente',
+        `¿Desea eliminar "${nombre}" (${codigo}) de la base de datos? Esta acción es permanente.`,
+        'Sí, eliminar definitivamente',
+        async () => {
+          await persistDeleteEquipo(id);
+          showToast(`Equipo "${nombre}" eliminado permanentemente`, 'info');
+        }
+      );
+    };
+
+    window.confirmRestoreSampleData = function() {
+      openConfirmModal(
+        'Restaurar Datos de Ejemplo',
+        'Se cargarán nuevamente los 10 equipos críticos base del proyecto y sus calibraciones iniciales.',
+        'Sí, restaurar',
+        async () => { await seedSampleData(); }
+      );
+    };
+
+    // ==================== MATRIZ DE RIESGOS ====================
+    function renderRiesgosTable() {
+      const tbody = document.getElementById('riesgos-tbody');
+      if (equiposData.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">No hay equipos en la base de datos.</td></tr>`;
+        return;
+      }
+      const opts = ['Alto', 'Medio', 'Bajo'];
+      tbody.innerHTML = equiposData.map(eq => {
+        const crit = calcCriticidad(eq);
+        const makeSelect = (field, val) => `
+          <select onchange="updateRiesgo('${eq.id}', '${field}', this.value)" class="px-2 py-1 text-xs font-semibold rounded-lg border outline-none cursor-pointer ${val === 'Alto' ? 'bg-rose-50 text-rose-700 border-rose-200' : val === 'Medio' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}">
+            ${opts.map(o => `<option value="${o}" ${o === val ? 'selected' : ''}>${o}</option>`).join('')}
+          </select>
+        `;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3 px-4 font-semibold text-slate-800">${eq.nombre} <span class="text-xs font-normal text-slate-400">(${eq.codigo})</span></td>
+            <td class="py-3 px-3 text-center">${makeSelect('rElectrico', eq.rElectrico || 'Bajo')}</td>
+            <td class="py-3 px-3 text-center">${makeSelect('rBiologico', eq.rBiologico || 'Bajo')}</td>
+            <td class="py-3 px-3 text-center">${makeSelect('rMecanico', eq.rMecanico || 'Bajo')}</td>
+            <td class="py-3 px-3 text-center">${makeSelect('rFuncional', eq.rFuncional || 'Medio')}</td>
+            <td class="py-3 px-4 text-center"><span class="px-2.5 py-1 text-xs font-bold rounded-full border ${crit.badge}">${crit.nivel}</span></td>
+            <td class="py-3 px-4 text-xs text-slate-600">${crit.periodicidad}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    window.updateRiesgo = async function(id, field, value) {
+      await persistSaveEquipo(id, { [field]: value });
+      showToast('Riesgo y criticidad actualizados', 'success');
+    };
+
+    // ==================== CALIBRACIONES ====================
+    function populateCalibracionSelects() {
+      const sel = document.getElementById('cal-equipo-id');
+      const currentVal = sel.value;
+      sel.innerHTML = equiposData.map(eq => `<option value="${eq.id}">${eq.codigo} - ${eq.nombre} (${eq.area})</option>`).join('');
+      if (currentVal && equiposData.some(e => e.id === currentVal)) sel.value = currentVal;
+      else if (equiposData.length > 0) onSelectCalEquipo();
+    }
+
+    window.onSelectCalEquipo = function() {
+      const eq = equiposData.find(e => e.id === document.getElementById('cal-equipo-id').value);
+      if (eq) document.getElementById('cal-patron').value = eq.patron || '';
+    };
+
+    window.recalcMetrologia = function() {
+      const vp = parseFloat(document.getElementById('cal-vp').value);
+      const l1 = parseFloat(document.getElementById('cal-l1').value);
+      const l2 = parseFloat(document.getElementById('cal-l2').value);
+      const l3 = parseFloat(document.getElementById('cal-l3').value);
+      const tolVal = parseFloat(document.getElementById('cal-tol-val').value);
+      const tolTipo = document.getElementById('cal-tol-tipo').value;
+
+      if ([vp, l1, l2, l3, tolVal].some(isNaN)) {
+        ['res-vm', 'res-sd', 'res-ea', 'res-er'].forEach(id => document.getElementById(id).textContent = '--');
+        document.getElementById('res-dictamen').textContent = 'Pendiente';
+        return null;
+      }
+
+      const vm = (l1 + l2 + l3) / 3;
+      const sd = Math.sqrt(((l1 - vm) ** 2 + (l2 - vm) ** 2 + (l3 - vm) ** 2) / 2);
+      const ea = vm - vp;
+      const er = vp !== 0 ? (Math.abs(ea) / Math.abs(vp)) * 100 : 0;
+      const maxErr = tolTipo === 'pct' ? (Math.abs(vp) * tolVal) / 100 : tolVal;
+      const conforme = Math.abs(ea) <= maxErr && document.getElementById('cal-seguridad').value !== 'Falla';
+      const dictamen = conforme ? 'Conforme' : 'No conforme';
+
+      document.getElementById('res-vm').textContent = vm.toFixed(2);
+      document.getElementById('res-sd').textContent = sd.toFixed(3);
+      document.getElementById('res-ea').textContent = (ea >= 0 ? '+' : '') + ea.toFixed(2);
+      document.getElementById('res-er').textContent = er.toFixed(2) + ' %';
+      const dictEl = document.getElementById('res-dictamen');
+      dictEl.textContent = dictamen;
+      dictEl.className = `text-sm font-extrabold mt-0.5 ${conforme ? 'text-emerald-600' : 'text-rose-600'}`;
+
+      return { vp, l1, l2, l3, vm: Number(vm.toFixed(3)), sd: Number(sd.toFixed(4)), ea: Number(ea.toFixed(3)), er: Number(er.toFixed(2)), tolVal, tolTipo, dictamen };
+    };
+
+    window.handleSaveCalibracion = async function(e) {
+      e.preventDefault();
+      const calc = recalcMetrologia();
+      if (!calc) return showToast('Complete los valores numéricos de medición', 'error');
+
+      const eq = equiposData.find(x => x.id === document.getElementById('cal-equipo-id').value);
+      if (!eq) return showToast('Seleccione un equipo válido', 'error');
+
+      const fecha = document.getElementById('cal-fecha').value;
+      const folio = `CAL-H2N-${fecha.slice(0, 4)}-${String(calibracionesData.length + 1).padStart(3, '0')}`;
+      const nextDate = new Date(fecha + 'T00:00:00');
+      nextDate.setMonth(nextDate.getMonth() + (eq.intervalo || 12));
+
+      await persistSaveCalibracion({
+        folio,
+        equipoId: eq.id,
+        equipoNombre: eq.nombre,
+        fecha,
+        seguridadElectrica: document.getElementById('cal-seguridad').value,
+        temp: parseFloat(document.getElementById('cal-temp').value),
+        humedad: parseFloat(document.getElementById('cal-humedad').value),
+        patron: document.getElementById('cal-patron').value.trim(),
+        certPatron: document.getElementById('cal-cert-patron').value.trim(),
+        parametro: document.getElementById('cal-parametro').value.trim(),
+        unidad: document.getElementById('cal-unidad').value.trim(),
+        ...calc,
+        observaciones: document.getElementById('cal-obs').value.trim() || 'Sin observaciones adicionales.'
+      }, {
+        ultimaCalibracion: fecha,
+        proximaCalibracion: nextDate.toISOString().split('T')[0],
+        estado: calc.dictamen
+      });
+
+      ['cal-l1', 'cal-l2', 'cal-l3', 'cal-obs'].forEach(id => document.getElementById(id).value = '');
+      recalcMetrologia();
+      showToast(`Calibración ${folio} guardada (${calc.dictamen})`, 'success');
+    };
+
+    function renderCalibracionesTable() {
+      const tbody = document.getElementById('calibraciones-tbody');
+      if (calibracionesData.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-slate-400">No hay calibraciones registradas.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = calibracionesData.map(c => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-4"><p class="font-mono text-xs font-bold text-clinical-700">${c.folio}</p><p class="text-[11px] text-slate-400">${c.fecha}</p></td>
+          <td class="py-3 px-4 font-semibold text-slate-800">${c.equipoNombre}</td>
+          <td class="py-3 px-4 text-xs text-slate-600">${c.parametro} (${c.unidad})</td>
+          <td class="py-3 px-3 text-center text-xs">${c.vp}</td>
+          <td class="py-3 px-3 text-center text-xs font-semibold">${c.vm}</td>
+          <td class="py-3 px-3 text-center text-xs">${c.ea >= 0 ? '+' : ''}${c.ea}</td>
+          <td class="py-3 px-3 text-center text-xs font-semibold text-tealmed-700">${c.er}%</td>
+          <td class="py-3 px-3 text-center">${estadoBadge(c.dictamen)}</td>
+          <td class="py-3 px-3 text-center">
+            <div class="flex items-center justify-center gap-1">
+              <button onclick="openDocForCal('${c.id}')" title="Ver Documentos" class="p-1.5 text-clinical-600 hover:bg-clinical-50 rounded-lg"><i class="fa-solid fa-file-pdf"></i></button>
+              <button onclick="confirmDeleteCalibracion('${c.id}', '${c.folio}')" title="Eliminar registro" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    window.confirmDeleteCalibracion = function(id, folio) {
+      openConfirmModal('Eliminar Registro de Calibración', `¿Desea eliminar el registro "${folio}" del historial?`, 'Sí, eliminar', async () => {
+        await persistDeleteCalibracion(id);
+        showToast(`Registro ${folio} eliminado`, 'info');
+      });
+    };
+
+    window.openDocForCal = function(calId) {
+      navigate('documentos');
+      document.getElementById('doc-cal-select').value = calId;
+      renderSelectedDocument();
+    };
+
+    // ==================== DOCUMENTOS FASE 4 ====================
+    function populateDocSelect() {
+      const sel = document.getElementById('doc-cal-select');
+      const currentVal = sel.value;
+      sel.innerHTML = calibracionesData.map(c => `<option value="${c.id}">${c.folio} — ${c.equipoNombre} (${c.fecha} · ${c.dictamen})</option>`).join('');
+      if (currentVal && calibracionesData.some(c => c.id === currentVal)) sel.value = currentVal;
+    }
+
+    window.switchDocTab = function(tab) {
+      currentDocTab = tab;
+      ['certificado', 'reporte', 'trazabilidad', 'dictamen'].forEach(t => {
+        document.getElementById(`doctab-${t}`).className = t === tab
+          ? 'doc-tab-btn px-4 py-2 text-xs font-semibold rounded-xl bg-clinical-700 text-white shadow-sm transition'
+          : 'doc-tab-btn px-4 py-2 text-xs font-semibold rounded-xl bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 transition';
+      });
+      renderSelectedDocument();
+    };
+
+    window.renderSelectedDocument = function() {
+      const container = document.getElementById('printable-document');
+      const cal = calibracionesData.find(c => c.id === document.getElementById('doc-cal-select').value) || calibracionesData[0];
+      if (!cal) {
+        container.innerHTML = `<p class="text-center text-slate-400 py-10">Registre al menos una calibración para generar los 4 documentos oficiales.</p>`;
+        return;
+      }
+      const eq = equiposData.find(e => e.id === cal.equipoId) || { codigo: 'N/A', marca: 'N/A', modelo: 'N/A', serie: 'N/A', area: 'Hospital', proximaCalibracion: 'N/A', estado: cal.dictamen };
+      const tolText = cal.tolTipo === 'pct' ? `± ${cal.tolVal} %` : `± ${cal.tolVal} ${cal.unidad}`;
+
+      const headerHTML = (docTitle, code) => `
+        <div class="border-b-2 border-clinical-800 pb-4 mb-6 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-widest text-tealmed-700">Hospital de Segundo Nivel · Ingeniería Clínica</p>
+            <h2 class="text-xl font-extrabold text-clinical-900 mt-1">${docTitle}</h2>
+          </div>
+          <div class="text-right text-xs">
+            <p class="font-mono font-bold text-clinical-800 text-sm">${cal.folio}</p>
+            <p class="text-slate-500">Norma: ${code}</p>
+            <p class="text-slate-500">Fecha: ${cal.fecha}</p>
+          </div>
+        </div>
+      `;
+
+      const signaturesHTML = `
+        <div class="grid grid-cols-2 gap-8 mt-12 pt-6 text-center text-xs">
+          <div><div class="border-t border-slate-400 pt-2 font-bold text-clinical-800">${userProfile.nombre}</div><p class="text-slate-500">${userProfile.role} · Realizó</p></div>
+          <div><div class="border-t border-slate-400 pt-2 font-bold text-clinical-800">Responsable de Ingeniería Clínica</div><p class="text-slate-500">Revisó y Aprobó</p></div>
+        </div>
+      `;
+
+      if (currentDocTab === 'certificado') {
+        container.innerHTML = `
+          ${headerHTML('CERTIFICADO DE CALIBRACIÓN', 'ISO/IEC 17025')}
+          <div class="grid grid-cols-2 gap-3 text-xs bg-slate-50 p-4 rounded-xl border border-slate-200 mb-5">
+            <div><strong>Equipo:</strong> ${cal.equipoNombre}</div>
+            <div><strong>Código Inventario:</strong> ${eq.codigo}</div>
+            <div><strong>Marca / Modelo:</strong> ${eq.marca} / ${eq.modelo}</div>
+            <div><strong>No. de Serie:</strong> ${eq.serie}</div>
+            <div><strong>Área / Servicio:</strong> ${eq.area}</div>
+            <div><strong>Próxima Calibración:</strong> ${eq.proximaCalibracion || 'Según intervalo'}</div>
+          </div>
+          <div class="grid grid-cols-2 gap-3 text-xs mb-5">
+            <div class="p-3 border border-slate-200 rounded-xl"><p class="font-bold text-clinical-800 uppercase mb-1">Condiciones Ambientales</p><p>Temperatura: <strong>${cal.temp} °C</strong> · Humedad: <strong>${cal.humedad} % HR</strong></p></div>
+            <div class="p-3 border border-slate-200 rounded-xl"><p class="font-bold text-clinical-800 uppercase mb-1">Patrón Trazable</p><p>${cal.patron} (Cert: <strong>${cal.certPatron}</strong>)</p></div>
+          </div>
+          <table class="w-full text-xs border-collapse border border-slate-300 mb-5">
+            <thead>
+              <tr class="bg-clinical-800 text-white">
+                <th class="p-2 text-left">Parámetro</th><th class="p-2 text-center">Vp (${cal.unidad})</th><th class="p-2 text-center">Vm (${cal.unidad})</th><th class="p-2 text-center">Desv. Est.</th><th class="p-2 text-center">Error Abs.</th><th class="p-2 text-center">Error Rel.</th><th class="p-2 text-center">Tolerancia</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="p-2 border border-slate-300 font-semibold">${cal.parametro}</td>
+                <td class="p-2 border border-slate-300 text-center">${cal.vp}</td>
+                <td class="p-2 border border-slate-300 text-center font-bold">${cal.vm}</td>
+                <td class="p-2 border border-slate-300 text-center">${cal.sd}</td>
+                <td class="p-2 border border-slate-300 text-center">${cal.ea >= 0 ? '+' : ''}${cal.ea}</td>
+                <td class="p-2 border border-slate-300 text-center font-semibold">${cal.er}%</td>
+                <td class="p-2 border border-slate-300 text-center">${tolText}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="p-3.5 rounded-xl border text-xs ${cal.dictamen === 'Conforme' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}">
+            <strong>Conformidad:</strong> El equipo resulta <strong>${cal.dictamen.toUpperCase()}</strong> bajo la regla |E<sub>a</sub>| ≤ Tolerancia.
+          </div>
+          ${signaturesHTML}
+        `;
+      } else if (currentDocTab === 'reporte') {
+        container.innerHTML = `
+          ${headerHTML('REPORTE TÉCNICO DE CONTROL DE CALIDAD', 'IEC 62353')}
+          <div class="grid grid-cols-2 gap-3 text-xs bg-slate-50 p-4 rounded-xl border border-slate-200 mb-5">
+            <div><strong>Equipo:</strong> ${cal.equipoNombre} (${eq.codigo})</div><div><strong>Área:</strong> ${eq.area}</div>
+            <div><strong>Marca / Modelo:</strong> ${eq.marca} ${eq.modelo}</div><div><strong>Serie:</strong> ${eq.serie}</div>
+          </div>
+          <table class="w-full text-xs border-collapse border border-slate-300 mb-5">
+            <thead><tr class="bg-clinical-800 text-white"><th class="p-2.5 text-left">Rubro</th><th class="p-2.5 text-center">Resultado</th><th class="p-2.5 text-left">Detalle</th></tr></thead>
+            <tbody>
+              <tr><td class="p-2.5 border border-slate-300">Inspección física, carcasa y accesorios</td><td class="p-2.5 border border-slate-300 text-center font-bold text-emerald-700">PASA</td><td class="p-2.5 border border-slate-300">Íntegros y limpios.</td></tr>
+              <tr><td class="p-2.5 border border-slate-300">Seguridad Eléctrica (IEC 62353)</td><td class="p-2.5 border border-slate-300 text-center font-bold ${cal.seguridadElectrica === 'Falla' ? 'text-rose-700' : 'text-emerald-700'}">${cal.seguridadElectrica.toUpperCase()}</td><td class="p-2.5 border border-slate-300">Aislamiento y corrientes de fuga verificados.</td></tr>
+              <tr><td class="p-2.5 border border-slate-300">Desempeño Metrológico (${cal.parametro})</td><td class="p-2.5 border border-slate-300 text-center font-bold ${cal.dictamen === 'Conforme' ? 'text-emerald-700' : 'text-rose-700'}">${cal.dictamen.toUpperCase()}</td><td class="p-2.5 border border-slate-300">Error relativo: ${cal.er}% (Tol: ${tolText}).</td></tr>
+            </tbody>
+          </table>
+          <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 text-xs"><p class="font-bold text-clinical-800 uppercase mb-1">Hallazgos y Recomendaciones</p><p>${cal.observaciones}</p></div>
+          ${signaturesHTML}
+        `;
+      } else if (currentDocTab === 'trazabilidad') {
+        container.innerHTML = `
+          ${headerHTML('HOJA DE TRAZABILIDAD METROLÓGICA', 'SI / CENAM')}
+          <div class="flex flex-col items-center space-y-2 max-w-lg mx-auto my-4">
+            <div class="w-full p-4 rounded-xl bg-clinical-900 text-white text-center"><p class="text-[10px] uppercase text-teal-300 font-bold">Nivel 1 · Patrón Nacional</p><p class="text-sm font-bold">Sistema Internacional de Unidades (SI) / CENAM</p></div>
+            <i class="fa-solid fa-arrow-down text-clinical-600"></i>
+            <div class="w-full p-4 rounded-xl bg-clinical-700 text-white text-center"><p class="text-[10px] uppercase text-teal-200 font-bold">Nivel 2 · Laboratorio Acreditado ISO/IEC 17025</p><p class="text-sm font-bold">Certificado del Patrón: ${cal.certPatron}</p></div>
+            <i class="fa-solid fa-arrow-down text-clinical-600"></i>
+            <div class="w-full p-4 rounded-xl bg-tealmed-600 text-white text-center"><p class="text-[10px] uppercase text-teal-100 font-bold">Nivel 3 · Patrón de Trabajo</p><p class="text-sm font-bold">${cal.patron}</p></div>
+            <i class="fa-solid fa-arrow-down text-clinical-600"></i>
+            <div class="w-full p-4 rounded-xl bg-slate-100 border-2 border-clinical-700 text-clinical-900 text-center"><p class="text-[10px] uppercase text-clinical-600 font-bold">Nivel 4 · Equipo Bajo Prueba</p><p class="text-sm font-extrabold">${cal.equipoNombre} (${eq.codigo})</p><p class="text-xs text-slate-600">S/N: ${eq.serie} · Folio: ${cal.folio}</p></div>
+          </div>
+          ${signaturesHTML}
+        `;
+      } else {
+        const isOk = cal.dictamen === 'Conforme';
+        const isRest = eq.estado === 'Conforme con restricciones';
+        const boxColor = isRest ? 'bg-amber-50 border-amber-400 text-amber-900' : isOk ? 'bg-emerald-50 border-emerald-500 text-emerald-900' : 'bg-rose-50 border-rose-500 text-rose-900';
+        const tagColor = isRest ? 'bg-amber-500' : isOk ? 'bg-emerald-600' : 'bg-rose-600';
+        const tagText = isRest ? 'ETIQUETA AMARILLA · CONFORME CON RESTRICCIONES' : isOk ? 'ETIQUETA VERDE · EQUIPO CONFORME' : 'ETIQUETA ROJA · EQUIPO NO CONFORME (FUERA DE SERVICIO)';
+        container.innerHTML = `
+          ${headerHTML('DICTAMEN DE CONFORMIDAD METROLÓGICA', 'PAM-BIO-DIC')}
+          <div class="p-6 rounded-2xl border-2 text-center mb-6 ${boxColor}">
+            <span class="inline-block px-4 py-1.5 rounded-full text-xs font-extrabold text-white tracking-wider ${tagColor}">${tagText}</span>
+            <h3 class="text-2xl font-extrabold mt-3">${cal.equipoNombre}</h3>
+            <p class="text-sm mt-1">Código: <strong>${eq.codigo}</strong> · Serie: <strong>${eq.serie}</strong> · Área: <strong>${eq.area}</strong></p>
+          </div>
+          <p class="text-xs text-slate-700 leading-relaxed mb-4">Con base en el certificado <strong>${cal.folio}</strong> (${cal.fecha}) para <strong>${cal.parametro}</strong> (Error absoluto: <strong>${cal.ea} ${cal.unidad}</strong>, Error relativo: <strong>${cal.er}%</strong> vs Tolerancia <strong>${tolText}</strong>), el equipo se dictamina:</p>
+          <p class="font-bold text-sm text-clinical-900">${isOk ? 'APTO PARA USO CLÍNICO SIN RESTRICCIONES hasta ' + (eq.proximaCalibracion || 'próxima calibración') + '.' : 'NO APTO PARA USO CLÍNICO. Retiro inmediato de servicio hasta ajuste y recalibración.'}</p>
+          ${signaturesHTML}
+        `;
+      }
+    };
+
+    // ==================== EXPORTACIÓN CSV Y RESPALDO JSON ====================
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    window.exportBackupJSON = function() {
+      const backup = { version: '1.0', exportedAt: new Date().toISOString(), equipos: equiposData, calibraciones: calibracionesData };
+      downloadFile(`respaldo_metrologia_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(backup, null, 2), 'application/json');
+      showToast('Respaldo JSON descargado', 'success');
+    };
+
+    window.handleImportJSON = async function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (!Array.isArray(data.equipos)) throw new Error('Formato de respaldo inválido');
+        if (useFirebase && db && currentUser) {
+          for (const eq of data.equipos) await setDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'equipos', eq.id || ('eq-' + Date.now())), eq);
+          for (const cal of (data.calibraciones || [])) await setDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'calibraciones', cal.id || ('cal-' + Date.now())), cal);
+        } else {
+          equiposData = data.equipos;
+          calibracionesData = data.calibraciones || [];
+          saveLocalState();
+          refreshAllViews();
+        }
+        showToast(`Respaldo importado (${data.equipos.length} equipos)`, 'success');
+      } catch (err) {
+        showToast('Error al importar respaldo: ' + err.message, 'error');
+      } finally {
+        e.target.value = '';
+      }
+    };
+
+    window.exportEquiposCSV = function() {
+      const headers = ['Codigo', 'Equipo', 'Marca', 'Modelo', 'Serie', 'Area', 'Patron', 'Intervalo_Meses', 'Proxima_Cal', 'Estado', 'Criticidad'];
+      const rows = equiposData.map(e => [e.codigo, e.nombre, e.marca, e.modelo, e.serie, e.area, e.patron, e.intervalo, e.proximaCalibracion, e.estado, calcCriticidad(e).nivel]);
+      const csv = '\uFEFF' + [headers.join(','), ...rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
+      downloadFile('inventario_equipos_biomedicos.csv', csv, 'text/csv;charset=utf-8;');
+      showToast('Inventario CSV descargado', 'success');
+    };
+
+    window.exportCalibracionesCSV = function() {
+      const headers = ['Folio', 'Fecha', 'Equipo', 'Seguridad_Electrica', 'Temp_C', 'Humedad_HR', 'Patron', 'Parametro', 'Unidad', 'Vp', 'Vm', 'Desv_Est', 'Error_Abs', 'Error_Rel_Pct', 'Dictamen'];
+      const rows = calibracionesData.map(c => [c.folio, c.fecha, c.equipoNombre, c.seguridadElectrica, c.temp, c.humedad, c.patron, c.parametro, c.unidad, c.vp, c.vm, c.sd, c.ea, c.er, c.dictamen]);
+      const csv = '\uFEFF' + [headers.join(','), ...rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
+      downloadFile('registros_calibracion_biomedica.csv', csv, 'text/csv;charset=utf-8;');
+      showToast('Calibraciones CSV descargadas', 'success');
+    };
+
+    // ==================== MODAL CONFIRMACIÓN ====================
+    let confirmCallback = null;
+    function openConfirmModal(title, message, okLabel, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      document.getElementById('confirm-ok-btn').textContent = okLabel || 'Confirmar';
+      confirmCallback = onConfirm;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    window.closeConfirmModal = function() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      confirmCallback = null;
+    };
+
+    document.getElementById('confirm-ok-btn').addEventListener('click', async () => {
+      const cb = confirmCallback;
+      closeConfirmModal();
+      if (cb) await cb();
+    });
+  </script>
+</body>
+</html>
